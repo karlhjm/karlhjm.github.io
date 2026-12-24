@@ -4538,88 +4538,133 @@
             return tex;
         }
 
+        // 手机端限制并发，避免同时解码多张大图导致内存不足
+        const PHOTO_LOAD_CONCURRENCY = IS_MOBILE ? 2 : 4;
+        const PHOTO_LOAD_TIMEOUT_MS = 20000;
+
+        // 用已解码的贴图生成小缩略图，避免缩略图列表重复下载和解码大图
+        function createThumbFromTexture(texture) {
+            const c = document.createElement('canvas');
+            c.width = c.height = 128;
+            c.getContext('2d').drawImage(texture.image, 0, 0, 128, 128);
+            return c.toDataURL('image/jpeg', 0.8);
+        }
+
+        function encodePhotoPath(path) {
+            return './' + path.split('/').map(encodeURIComponent).join('/');
+        }
+
         function loadRemoteImage(entry) {
             const tryUrls = [];
-            if (entry.path) tryUrls.push(`./${entry.path}`);
-            if (entry.src && !tryUrls.includes(entry.src)) tryUrls.push(entry.src);
+            if (entry.path) tryUrls.push(new URL(encodePhotoPath(entry.path), location.href).href);
+            if (entry.src) {
+                // URL 会编码中文，且不会对 GitHub 已编码的地址重复编码
+                const srcUrl = new URL(entry.src, location.href).href;
+                if (!tryUrls.includes(srcUrl)) tryUrls.push(srcUrl);
+            }
 
-            return new Promise((resolve) => {
-                let idx = 0;
-                const attempt = () => {
-                    if (idx >= tryUrls.length) {
-                        resolve(null);
-                        return;
-                    }
-                    const currentUrl = tryUrls[idx++];
-                    const img = new Image();
-                    img.crossOrigin = 'anonymous';
-                    img.onload = () => {
-                        const tex = createTextureFromImage(img);
-                        resolve({
+            const tryLoad = (url) => new Promise((resolve) => {
+                const img = new Image();
+                const finish = (result) => {
+                    clearTimeout(timer);
+                    img.onload = img.onerror = null;
+                    resolve(result);
+                };
+                const timer = setTimeout(() => {
+                    finish(null);
+                    img.src = '';
+                }, PHOTO_LOAD_TIMEOUT_MS);
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    try {
+                        const texture = createTextureFromImage(img);
+                        finish({
                             title: entry.title || '珍藏瞬间',
-                            src: currentUrl,
-                            texture: tex,
+                            path: entry.path,
+                            src: url,
+                            thumb: createThumbFromTexture(texture),
+                            texture,
                             isDefault: false,
                             isRemote: true,
                         });
-                    };
-                    img.onerror = () => attempt();
-                    img.src = currentUrl;
+                    } catch (err) {
+                        console.warn('照片处理失败:', url, err);
+                        finish(null);
+                    }
                 };
-                attempt();
+                img.onerror = () => finish(null);
+                img.src = url;
             });
+
+            return (async () => {
+                for (const url of tryUrls) {
+                    const photo = await tryLoad(url);
+                    if (photo) return photo;
+                }
+                return null;
+            })();
         }
 
-        function applyLoadedPhotos(loaded) {
-            if (!loaded || !loaded.length) return;
-            photoLibrary.forEach((p) => p.texture.dispose());
-            photoLibrary = loaded;
-            isCustomPhotos = true;
+        // 限制并发加载，并按清单顺序逐张展示，已展示照片的序号不会变动
+        async function loadPhotosProgressively(list) {
+            const results = new Array(list.length);
+            let nextToLoad = 0;
+            let nextToShow = 0;
 
-            if (photoLibrary.length >= 6 && photoLibrary.length <= 32) {
-                settings.orbCount = Math.max(settings.orbCount, photoLibrary.length);
+            const worker = async () => {
+                while (nextToLoad < list.length) {
+                    const i = nextToLoad++;
+                    results[i] = await loadRemoteImage(list[i]).catch(() => null);
+
+                    const ready = [];
+                    while (nextToShow < list.length && results[nextToShow] !== undefined) {
+                        if (results[nextToShow]) ready.push(results[nextToShow]);
+                        nextToShow++;
+                    }
+                    if (ready.length) {
+                        photoLibrary = photoLibrary.concat(ready);
+                        isCustomPhotos = true;
+                        refreshPhotoViews();
+                    }
+                }
+            };
+            await Promise.all(Array.from({ length: Math.min(PHOTO_LOAD_CONCURRENCY, list.length) }, worker));
+        }
+
+        function refreshPhotoViews() {
+            const needsMoreOrbs = photoLibrary.length <= 32 && photoLibrary.length > settings.orbCount;
+            if (needsMoreOrbs) {
+                settings.orbCount = photoLibrary.length;
                 syncSettingsUI();
-                rebuildPhotoOrbs(settings.orbCount);
                 saveSettings();
-            } else if (!orbEntries.length) {
+            }
+            if (needsMoreOrbs || !orbEntries.length || !photoLibrary.length) {
                 rebuildPhotoOrbs(settings.orbCount);
             } else {
                 refreshOrbTextures();
             }
-
             renderThumbnails();
             updatePhotoMeta();
         }
 
         async function loadRemotePhotos() {
-            let currentPathsKey = '';
-
-            // 1) 极速首屏：优先读取同源 ./photos/manifest.json
+            // 1) 极速首屏：优先读取同源 ./photos/manifest.json，加载好一张就展示一张
             try {
                 const res = await fetch(`./photos/manifest.json?t=${Date.now()}`, { cache: 'no-store' });
                 if (res.ok) {
                     const manifestList = await res.json();
-                    if (Array.isArray(manifestList) && manifestList.length) {
-                        const loaded = (await Promise.all(manifestList.map(loadRemoteImage))).filter(Boolean);
-                        if (loaded.length) {
-                            currentPathsKey = manifestList.map((item) => item.path || item.src).sort().join('|');
-                            applyLoadedPhotos(loaded);
-                        }
-                    }
+                    if (Array.isArray(manifestList)) await loadPhotosProgressively(manifestList);
                 }
             } catch (err) {
                 console.warn('读取同源 manifest 失败:', err);
             }
 
-            // 2) 后台静默同步：通过 GitHub API 检查 photos/ 目录是否有新增、删除或改名
+            // 2) 后台静默同步：检查 photos/ 目录的新增、删除或改名，只加载缺少的照片
             try {
                 const apiRes = await fetch(`${PHOTOS_API_URL}?t=${Date.now()}`, { cache: 'no-store' });
-                if (!apiRes.ok) return;
-                const files = await apiRes.json();
-                if (!Array.isArray(files)) return;
-
+                const files = apiRes.ok ? await apiRes.json() : null;
                 const imageRe = /\.(jpe?g|png|webp|gif)$/i;
-                const dynamicList = files
+                const dynamicList = (Array.isArray(files) ? files : [])
                     .filter((f) => f.type === 'file' && imageRe.test(f.name))
                     .map((f) => ({
                         title: f.name.replace(/\.[^.]+$/, '').slice(0, 18) || '珍藏瞬间',
@@ -4627,13 +4672,17 @@
                         src: f.download_url,
                     }));
 
-                if (!dynamicList.length) return;
-
-                const nextPathsKey = dynamicList.map((item) => item.path || item.src).sort().join('|');
-                if (nextPathsKey === currentPathsKey) return;
-
-                const loaded = (await Promise.all(dynamicList.map(loadRemoteImage))).filter(Boolean);
-                applyLoadedPhotos(loaded);
+                if (dynamicList.length) {
+                    const remotePaths = new Set(dynamicList.map((item) => item.path));
+                    const stale = photoLibrary.filter((p) => p.path && !remotePaths.has(p.path));
+                    if (stale.length) {
+                        photoLibrary = photoLibrary.filter((p) => !stale.includes(p));
+                        refreshPhotoViews();
+                        stale.forEach((p) => p.texture.dispose());
+                    }
+                    const loadedPaths = new Set(photoLibrary.map((p) => p.path));
+                    await loadPhotosProgressively(dynamicList.filter((item) => !loadedPaths.has(item.path)));
+                }
             } catch (err) {
                 console.warn('后台检查 GitHub 照片目录失败:', err);
             }
@@ -4642,9 +4691,7 @@
             if (!photoLibrary.length) {
                 photoLibrary = createDefaultPhotos();
                 isCustomPhotos = false;
-                rebuildPhotoOrbs(settings.orbCount);
-                renderThumbnails();
-                updatePhotoMeta();
+                refreshPhotoViews();
             }
         }
 
@@ -4796,7 +4843,7 @@
                 btn.className = 'thumb-item' + (modalOpen && idx === activePhotoIndex ? ' active' : '');
                 btn.title = `${p.title}（点击放大）`;
                 const img = document.createElement('img');
-                img.src = p.src;
+                img.src = p.thumb || p.src;
                 img.alt = p.title;
                 img.loading = 'lazy';
                 btn.appendChild(img);
