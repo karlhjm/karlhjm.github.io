@@ -2,46 +2,55 @@
   {
     "title": "第一次正式合照",
     "src": "./photos/第一次正式合照.jpg",
-    "path": "photos/第一次正式合照.jpg"
+    "path": "photos/第一次正式合照.jpg",
+    "thumb": "photos/thumbs/第一次正式合照.jpg"
   },
   {
     "title": "正式在一起握手",
     "src": "./photos/正式在一起握手.jpg",
-    "path": "photos/正式在一起握手.jpg"
+    "path": "photos/正式在一起握手.jpg",
+    "thumb": "photos/thumbs/正式在一起握手.jpg"
   },
   {
     "title": "中大校门",
     "src": "./photos/中大校门.jpg",
-    "path": "photos/中大校门.jpg"
+    "path": "photos/中大校门.jpg",
+    "thumb": "photos/thumbs/中大校门.jpg"
   },
   {
     "title": "广州塔",
     "src": "./photos/广州塔.jpg",
-    "path": "photos/广州塔.jpg"
+    "path": "photos/广州塔.jpg",
+    "thumb": "photos/thumbs/广州塔.jpg"
   },
   {
     "title": "中山公园影子",
     "src": "./photos/中山公园影子.jpg",
-    "path": "photos/中山公园影子.jpg"
+    "path": "photos/中山公园影子.jpg",
+    "thumb": "photos/thumbs/中山公园影子.jpg"
   },
   {
     "title": "中山公园山路",
     "src": "./photos/中山公园山路.jpg",
-    "path": "photos/中山公园山路.jpg"
+    "path": "photos/中山公园山路.jpg",
+    "thumb": "photos/thumbs/中山公园山路.jpg"
   },
   {
     "title": "中山步行街",
     "src": "./photos/中山步行街.jpg",
-    "path": "photos/中山步行街.jpg"
+    "path": "photos/中山步行街.jpg",
+    "thumb": "photos/thumbs/中山步行街.jpg"
   },
   {
     "title": "四海城",
     "src": "./photos/四海城.jpg",
-    "path": "photos/四海城.jpg"
+    "path": "photos/四海城.jpg",
+    "thumb": "photos/thumbs/四海城.jpg"
   },
   {
     "title": "佛山电视塔",
     "src": "./photos/佛山电视塔.jpg",
-    "path": "photos/佛山电视塔.jpg"
+    "path": "photos/佛山电视塔.jpg",
+    "thumb": "photos/thumbs/佛山电视塔.jpg"
   }
 ]

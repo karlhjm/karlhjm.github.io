@@ -4,6 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>致明玉的圣诞 · 星光粒子树</title>
+    <script>
+        // 照片提前下载：不等 3D 库，打开网页就读取清单并下载小图，后面的加载逻辑直接复用
+        window.__photoPreload = (function () {
+            var images = new Map();
+            var manifest = fetch('./photos/manifest.json?t=' + Date.now(), { cache: 'no-store' })
+                .then(function (res) { return res.ok ? res.json() : []; })
+                .then(function (list) {
+                    if (!Array.isArray(list)) return [];
+                    list.forEach(function (entry) {
+                        if (!entry.thumb) return;
+                        var url = new URL(entry.thumb.split('/').map(encodeURIComponent).join('/'), location.href).href;
+                        var img = new Image();
+                        img.crossOrigin = 'anonymous';
+                        img.src = url;
+                        images.set(url, img);
+                    });
+                    return list;
+                })
+                .catch(function (err) {
+                    console.warn('读取同源 manifest 失败:', err);
+                    return [];
+                });
+            return { manifest: manifest, images: images };
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -1413,6 +1438,105 @@
             transform: translateY(0) scale(1);
         }
 
+        /* Photo Rename Modal（上传命名） */
+        #rename-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 42;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(2, 6, 4, 0.62);
+            backdrop-filter: blur(8px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.26s ease;
+        }
+        #rename-modal.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .rename-card {
+            width: min(92vw, 520px);
+            max-height: 86vh;
+            display: flex;
+            flex-direction: column;
+            border-radius: 18px;
+            border: 1px solid var(--glass-border-strong);
+            background: var(--glass-bg-strong);
+            box-shadow: var(--shadow-soft);
+            padding: 24px 26px;
+            transform: translateY(10px) scale(0.97);
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #rename-modal.open .rename-card {
+            transform: translateY(0) scale(1);
+        }
+        .rename-sub {
+            color: var(--text-secondary);
+            font-size: 0.82rem;
+            margin: -6px 0 14px;
+            line-height: 1.5;
+        }
+        .rename-list {
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding-right: 2px;
+        }
+        .rename-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .rename-row img {
+            width: 44px;
+            height: 44px;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 1px solid var(--glass-border);
+            flex-shrink: 0;
+        }
+        .rename-input {
+            flex: 1;
+            min-width: 0;
+            height: 38px;
+            padding: 0 12px;
+            border-radius: 10px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+            font-size: 0.92rem;
+            outline: none;
+        }
+        .rename-input:focus {
+            border-color: var(--accent-deep);
+        }
+        .rename-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 18px;
+        }
+        .rename-btn {
+            height: 36px;
+            padding: 0 18px;
+            border-radius: 999px;
+            border: 1px solid var(--glass-border);
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        .rename-btn.primary {
+            background: var(--accent);
+            border-color: transparent;
+            color: var(--accent-ink);
+            font-weight: 600;
+        }
+
         .guide-header {
             display: flex;
             align-items: center;
@@ -2041,6 +2165,22 @@
             <span id="modal-index" class="cap-index">01 / 12</span>
             <span id="modal-title">星夜木屋</span>
             <span class="cap-hint">松开捏合 · 点击雪花或空白处返回</span>
+        </div>
+    </div>
+
+    <!-- Photo Rename Modal -->
+    <div id="rename-modal" role="dialog" aria-modal="true" aria-label="为照片命名">
+        <div class="rename-card">
+            <div class="guide-header">
+                <h2 class="guide-title">✦ 为照片命名</h2>
+                <button type="button" id="rename-close" class="guide-close" aria-label="关闭">&times;</button>
+            </div>
+            <p class="rename-sub">给每张照片起个名字，会显示在星光树和大图上；留空则使用原文件名。最多 18 个字。</p>
+            <div id="rename-list" class="rename-list"></div>
+            <div class="rename-footer">
+                <button type="button" id="rename-cancel" class="rename-btn">取消</button>
+                <button type="button" id="rename-confirm" class="rename-btn primary">确定并上传</button>
+            </div>
         </div>
     </div>
 
@@ -4538,8 +4678,9 @@
             return tex;
         }
 
-        // 手机端限制并发，避免同时解码多张大图导致内存不足
+        // 手机端限制大图并发，避免同时解码多张大图导致内存不足；小图很轻，可以多张同时加载
         const PHOTO_LOAD_CONCURRENCY = IS_MOBILE ? 2 : 4;
+        const THUMB_LOAD_CONCURRENCY = 6;
         const PHOTO_LOAD_TIMEOUT_MS = 20000;
 
         // 用已解码的贴图生成小缩略图，避免缩略图列表重复下载和解码大图
@@ -4550,11 +4691,22 @@
             return c.toDataURL('image/jpeg', 0.8);
         }
 
+        // 把小图留在内存里，点开照片时无需再次请求即可立即显示
+        function createPreviewFromImage(img) {
+            const c = document.createElement('canvas');
+            c.width = img.naturalWidth;
+            c.height = img.naturalHeight;
+            c.getContext('2d').drawImage(img, 0, 0);
+            return c.toDataURL('image/jpeg', 0.85);
+        }
+
         function encodePhotoPath(path) {
             return './' + path.split('/').map(encodeURIComponent).join('/');
         }
 
         function loadRemoteImage(entry) {
+            // 优先用小图；没有小图或小图加载失败时，退回原图
+            const thumbUrl = entry.thumb ? new URL(encodePhotoPath(entry.thumb), location.href).href : '';
             const tryUrls = [];
             if (entry.path) tryUrls.push(new URL(encodePhotoPath(entry.path), location.href).href);
             if (entry.src) {
@@ -4563,8 +4715,13 @@
                 if (!tryUrls.includes(srcUrl)) tryUrls.push(srcUrl);
             }
 
+            const fullUrl = tryUrls[0] || thumbUrl;
+            if (thumbUrl) tryUrls.unshift(thumbUrl);
+
             const tryLoad = (url) => new Promise((resolve) => {
-                const img = new Image();
+                const preloaded = window.__photoPreload.images.get(url);
+                window.__photoPreload.images.delete(url);
+                const img = preloaded || new Image();
                 const finish = (result) => {
                     clearTimeout(timer);
                     img.onload = img.onerror = null;
@@ -4574,14 +4731,15 @@
                     finish(null);
                     img.src = '';
                 }, PHOTO_LOAD_TIMEOUT_MS);
-                img.crossOrigin = 'anonymous';
+                if (!preloaded) img.crossOrigin = 'anonymous';
                 img.onload = () => {
                     try {
                         const texture = createTextureFromImage(img);
                         finish({
                             title: entry.title || '珍藏瞬间',
                             path: entry.path,
-                            src: url,
+                            src: url === thumbUrl ? fullUrl : url,
+                            preview: url === thumbUrl ? createPreviewFromImage(img) : '',
                             thumb: createThumbFromTexture(texture),
                             texture,
                             isDefault: false,
@@ -4593,7 +4751,8 @@
                     }
                 };
                 img.onerror = () => finish(null);
-                img.src = url;
+                if (!preloaded) img.src = url;
+                else if (img.complete) (img.naturalWidth ? img.onload : img.onerror)();
             });
 
             return (async () => {
@@ -4628,7 +4787,8 @@
                     }
                 }
             };
-            await Promise.all(Array.from({ length: Math.min(PHOTO_LOAD_CONCURRENCY, list.length) }, worker));
+            const limit = list.every((entry) => entry.thumb) ? THUMB_LOAD_CONCURRENCY : PHOTO_LOAD_CONCURRENCY;
+            await Promise.all(Array.from({ length: Math.min(limit, list.length) }, worker));
         }
 
         function refreshPhotoViews() {
@@ -4650,13 +4810,9 @@
         async function loadRemotePhotos() {
             // 1) 极速首屏：优先读取同源 ./photos/manifest.json，加载好一张就展示一张
             try {
-                const res = await fetch(`./photos/manifest.json?t=${Date.now()}`, { cache: 'no-store' });
-                if (res.ok) {
-                    const manifestList = await res.json();
-                    if (Array.isArray(manifestList)) await loadPhotosProgressively(manifestList);
-                }
+                await loadPhotosProgressively(await window.__photoPreload.manifest);
             } catch (err) {
-                console.warn('读取同源 manifest 失败:', err);
+                console.warn('加载清单照片失败:', err);
             }
 
             // 2) 后台静默同步：检查 photos/ 目录的新增、删除或改名，只加载缺少的照片
@@ -4725,6 +4881,7 @@
                             filename: item.filename || 'photo.jpg',
                             title: item.title,
                             contentBase64: item.src,
+                            thumbBase64: item.thumbBase64 || '',
                         }),
                     });
 
@@ -4743,6 +4900,8 @@
                     const data = await res.json();
                     if (data && data.photo && data.photo.src) {
                         item.src = data.photo.src;
+                        if (data.photo.path) item.path = data.photo.path;
+                        delete item.thumbBase64;
                         item.isRemote = true;
                     }
                     successCount++;
@@ -4779,19 +4938,112 @@
                     modalCanvas.getContext('2d').drawImage(img, 0, 0, mw, mh);
                     const modalSrc = modalCanvas.toDataURL('image/jpeg', 0.85);
 
-                    // 2) Crisp square center-cropped texture for the spherical crystal photo orb
+                    // 2) Small thumbnail (capped at 512px) for fast mobile loading via photos/thumbs/
+                    const thumbMaxDim = 512;
+                    let tw = img.naturalWidth || img.width;
+                    let th = img.naturalHeight || img.height;
+                    if (tw > thumbMaxDim || th > thumbMaxDim) {
+                        const ts = thumbMaxDim / Math.max(tw, th);
+                        tw = Math.round(tw * ts);
+                        th = Math.round(th * ts);
+                    }
+                    const thumbCanvas = document.createElement('canvas');
+                    thumbCanvas.width = tw;
+                    thumbCanvas.height = th;
+                    thumbCanvas.getContext('2d').drawImage(img, 0, 0, tw, th);
+                    const thumbBase64 = thumbCanvas.toDataURL('image/jpeg', 0.75);
+
+                    // 3) Crisp square center-cropped texture for the spherical crystal photo orb
                     const tex = createTextureFromImage(img);
                     URL.revokeObjectURL(url);
 
                     const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 18) || '珍藏瞬间';
                     const safeFileName = (file.name.replace(/\.[^.]+$/, '') || 'photo') + '.jpg';
-                    resolve({ title: cleanName, filename: safeFileName, src: modalSrc, texture: tex, isDefault: false, isRemote: false });
+                    resolve({
+                        title: cleanName,
+                        filename: safeFileName,
+                        src: modalSrc,
+                        thumb: createThumbFromTexture(tex),
+                        thumbBase64,
+                        texture: tex,
+                        isDefault: false,
+                        isRemote: false,
+                    });
                 };
                 img.onerror = () => {
                     URL.revokeObjectURL(url);
                     resolve(null);
                 };
                 img.src = url;
+            });
+        }
+
+        // 上传前命名：每张照片一个输入框，留空则保留原文件名，取消则放弃本次添加
+        function promptRenamePhotos(items) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('rename-modal');
+                const list = document.getElementById('rename-list');
+                let settled = false;
+
+                const cleanup = () => {
+                    modal.classList.remove('open');
+                    modal.removeEventListener('click', onBackdrop);
+                    document.getElementById('rename-confirm').onclick = null;
+                    document.getElementById('rename-cancel').onclick = null;
+                    document.getElementById('rename-close').onclick = null;
+                };
+                const confirmRename = () => {
+                    if (settled) return;
+                    settled = true;
+                    const inputs = list.querySelectorAll('.rename-input');
+                    items.forEach((item, i) => {
+                        const v = (inputs[i].value || '').trim();
+                        item.title = (v || inputs[i].dataset.original || '珍藏瞬间').slice(0, 18);
+                    });
+                    cleanup();
+                    resolve(items);
+                };
+                const cancelRename = () => {
+                    if (settled) return;
+                    settled = true;
+                    cleanup();
+                    resolve(null);
+                };
+                const onBackdrop = (e) => { if (e.target === modal) cancelRename(); };
+
+                list.innerHTML = '';
+                items.forEach((item) => {
+                    const row = document.createElement('div');
+                    row.className = 'rename-row';
+
+                    const img = document.createElement('img');
+                    img.src = item.thumb || item.src;
+                    img.alt = '';
+
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.className = 'rename-input';
+                    input.value = item.title || '';
+                    input.maxLength = 18;
+                    input.placeholder = item.title || '珍藏瞬间';
+                    input.dataset.original = item.title || '';
+                    input.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') { e.preventDefault(); confirmRename(); }
+                        else if (e.key === 'Escape') { e.preventDefault(); cancelRename(); }
+                    });
+
+                    row.append(img, input);
+                    list.appendChild(row);
+                });
+
+                document.getElementById('rename-confirm').onclick = confirmRename;
+                document.getElementById('rename-cancel').onclick = cancelRename;
+                document.getElementById('rename-close').onclick = cancelRename;
+                modal.addEventListener('click', onBackdrop);
+
+                modal.classList.add('open');
+                const first = list.querySelector('.rename-input');
+                if (first) { first.focus(); first.select(); }
             });
         }
 
@@ -4802,11 +5054,20 @@
                 return;
             }
             showToast(`正在装入 ${validFiles.length} 张照片...`);
-            const processed = (await Promise.all(validFiles.slice(0, 60).map(processImageFile))).filter(Boolean);
+            let processed = (await Promise.all(validFiles.slice(0, 60).map(processImageFile))).filter(Boolean);
             if (!processed.length) {
                 showToast('照片读取失败，请重试');
                 return;
             }
+
+            // 上传前先命名，取消则放弃本次添加
+            const named = await promptRenamePhotos(processed);
+            if (!named) {
+                processed.forEach((p) => { try { if (p.texture) p.texture.dispose(); } catch (_) {} });
+                showToast('已取消添加照片');
+                return;
+            }
+            processed = named;
 
             if (!isCustomPhotos) {
                 photoLibrary.forEach((p) => p.texture.dispose());
@@ -4873,12 +5134,39 @@
         /* =====================================================================
            12. Photo Focus Gold Frame Modal
            ===================================================================== */
+        // 小图长边 512px、大图长边 1600px；按此比例声明小图密度，换成大图时相框尺寸不会跳动
+        const PREVIEW_DENSITY = 512 / 1600;
+        let modalImageToken = 0;
+
+        // 先立即显示小图，大图下载并解码好后再替换；大图失败则保留小图
+        function showModalImage(item) {
+            const el = document.getElementById('modal-photo-img');
+            const token = ++modalImageToken;
+            if (!item.preview) {
+                el.removeAttribute('srcset');
+                el.src = item.src;
+                return;
+            }
+            // 必须移除上一张的 src，否则浏览器会把它当作 1x 候选图优先显示
+            el.removeAttribute('src');
+            el.srcset = `${item.preview} ${PREVIEW_DENSITY}x`;
+
+            const full = new Image();
+            full.src = item.src;
+            full.decode().then(() => {
+                item.preview = '';
+                if (token !== modalImageToken) return;
+                el.src = item.src;
+                el.removeAttribute('srcset');
+            }).catch(() => console.warn('大图加载失败，继续显示小图:', item.title));
+        }
+
         function openPhotoModal(index, viaGesture = false) {
             if (!photoLibrary.length) return;
             activePhotoIndex = ((index % photoLibrary.length) + photoLibrary.length) % photoLibrary.length;
             const item = photoLibrary[activePhotoIndex];
 
-            document.getElementById('modal-photo-img').src = item.src;
+            showModalImage(item);
             document.getElementById('modal-title').textContent = item.title;
             const pad = (n) => String(n).padStart(2, '0');
             document.getElementById('modal-index').textContent = `${pad(activePhotoIndex + 1)} / ${pad(photoLibrary.length)}`;
