@@ -5617,15 +5617,18 @@
             if (!ctrl.index && !ctrl.middle && !ctrl.ring && !ctrl.pinky && !ctrl.thumbOut) {
                 return 'fist';
             }
-            if (!ctrl.thumbOut) {
-                if (ctrl.index && ctrl.middle && !ctrl.ring && !ctrl.pinky) return 'count_2';
-                if ((ctrl.index && ctrl.middle && ctrl.ring && !ctrl.pinky)
-                    || (!ctrl.index && ctrl.middle && ctrl.ring && ctrl.pinky && ctrl.pinchRatio > 0.48)) {
-                    return 'count_3';
-                }
-                if (ctrl.index && ctrl.middle && ctrl.ring && ctrl.pinky && ctrl.thumbTucked) {
-                    return 'count_4';
-                }
+            // 4指：四指伸直且大拇指未完全张开（与 open_5 无缝衔接，消除死区）
+            if (ctrl.index && ctrl.middle && ctrl.ring && ctrl.pinky && !ctrl.thumbOut) {
+                return 'count_4';
+            }
+            // 3指：仅认「食+中+无名指」和「大拇指+食+中指」，避免与捏照片（OK手势）冲突
+            if ((ctrl.index && ctrl.middle && ctrl.ring && !ctrl.pinky)
+                || (ctrl.thumbOut && ctrl.index && ctrl.middle && !ctrl.ring && !ctrl.pinky)) {
+                return 'count_3';
+            }
+            // 2指：食指+中指伸直、无名指+小指收拢
+            if (ctrl.index && ctrl.middle && !ctrl.ring && !ctrl.pinky) {
+                return 'count_2';
             }
             return 'neutral';
         }
