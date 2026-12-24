@@ -3486,6 +3486,7 @@
             applyVisibilityToggles();
             renderThumbnails();
             updatePhotoMeta();
+            loadRemotePhotos();
         }
 
         function buildBackgroundStardust() {
@@ -4547,6 +4548,142 @@
             });
         }
 
+        const WORKER_UPLOAD_URL = 'https://empty-cherry-0507.karl-jm-huang.workers.dev/upload';
+        const MANIFEST_URL = 'https://raw.githubusercontent.com/karlhjm/karlhjm.github.io/main/photos/manifest.json';
+        const UPLOAD_PWD_STORAGE_KEY = 'mingyu_christmas_upload_pwd_v1';
+
+        function createTextureFromImage(img) {
+            const side = 384;
+            const texCanvas = document.createElement('canvas');
+            texCanvas.width = side;
+            texCanvas.height = side;
+            const tctx = texCanvas.getContext('2d');
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            const srcMin = Math.min(w, h);
+            const sx = (w - srcMin) / 2;
+            const sy = (h - srcMin) / 2;
+            tctx.drawImage(img, sx, sy, srcMin, srcMin, 0, 0, side, side);
+
+            const tex = new THREE.CanvasTexture(texCanvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function loadRemoteImage(entry) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    const tex = createTextureFromImage(img);
+                    resolve({
+                        title: entry.title || '珍藏瞬间',
+                        src: entry.src,
+                        texture: tex,
+                        isDefault: false,
+                        isRemote: true,
+                    });
+                };
+                img.onerror = () => resolve(null);
+                img.src = entry.src;
+            });
+        }
+
+        async function loadRemotePhotos() {
+            try {
+                const res = await fetch(`${MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) return;
+                const list = await res.json();
+                if (!Array.isArray(list) || !list.length) return;
+
+                const loaded = (await Promise.all(list.map(loadRemoteImage))).filter(Boolean);
+                if (!loaded.length) return;
+
+                photoLibrary.forEach((p) => p.texture.dispose());
+                photoLibrary = loaded;
+                isCustomPhotos = true;
+
+                if (photoLibrary.length >= 6 && photoLibrary.length <= 32) {
+                    settings.orbCount = Math.max(settings.orbCount, photoLibrary.length);
+                    syncSettingsUI();
+                    rebuildPhotoOrbs(settings.orbCount);
+                    saveSettings();
+                } else {
+                    refreshOrbTextures();
+                }
+
+                renderThumbnails();
+                updatePhotoMeta();
+            } catch (err) {
+                console.warn('加载云端照片清单失败:', err);
+            }
+        }
+
+        async function uploadPhotosToGitHub(items) {
+            let pwd = '';
+            try {
+                pwd = localStorage.getItem(UPLOAD_PWD_STORAGE_KEY) || '';
+            } catch (_) {}
+
+            if (!pwd) {
+                const input = window.prompt('请输入上传口令，将照片保存到 GitHub 永久展示（点取消则仅本次本地预览）：');
+                if (!input || !input.trim()) {
+                    showToast('已取消同步，当前照片仅在本地预览');
+                    return;
+                }
+                pwd = input.trim();
+            }
+
+            let successCount = 0;
+            for (let i = 0; i < items.length; i++) {
+                const item = items[i];
+                showToast(`正在上传到 GitHub (${i + 1}/${items.length})...`);
+                try {
+                    const res = await fetch(WORKER_UPLOAD_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Upload-Password': pwd,
+                        },
+                        body: JSON.stringify({
+                            filename: item.filename || 'photo.jpg',
+                            title: item.title,
+                            contentBase64: item.src,
+                        }),
+                    });
+
+                    if (res.status === 401) {
+                        try { localStorage.removeItem(UPLOAD_PWD_STORAGE_KEY); } catch (_) {}
+                        showToast('上传口令错误，请重新选择照片并输入正确口令');
+                        return;
+                    }
+
+                    if (!res.ok) {
+                        const errData = await res.json().catch(() => ({}));
+                        showToast(`第 ${i + 1} 张上传失败：${errData.error || res.status}`);
+                        continue;
+                    }
+
+                    const data = await res.json();
+                    if (data && data.photo && data.photo.src) {
+                        item.src = data.photo.src;
+                        item.isRemote = true;
+                    }
+                    successCount++;
+                } catch (err) {
+                    showToast(`网络异常，第 ${i + 1} 张上传失败`);
+                }
+            }
+
+            if (successCount > 0) {
+                try { localStorage.setItem(UPLOAD_PWD_STORAGE_KEY, pwd); } catch (_) {}
+                renderThumbnails();
+                updatePhotoMeta();
+                showToast(`已成功上传 ${successCount} 张照片到 GitHub 永久展示 ✦`);
+            }
+        }
+
         function processImageFile(file) {
             return new Promise((resolve) => {
                 const url = URL.createObjectURL(file);
@@ -4565,26 +4702,15 @@
                     modalCanvas.width = mw;
                     modalCanvas.height = mh;
                     modalCanvas.getContext('2d').drawImage(img, 0, 0, mw, mh);
-                    const modalSrc = modalCanvas.toDataURL('image/jpeg', 0.9);
+                    const modalSrc = modalCanvas.toDataURL('image/jpeg', 0.85);
 
                     // 2) Crisp square center-cropped texture for the spherical crystal photo orb
-                    const side = 384;
-                    const texCanvas = document.createElement('canvas');
-                    texCanvas.width = side;
-                    texCanvas.height = side;
-                    const tctx = texCanvas.getContext('2d');
-                    const srcMin = Math.min(img.width, img.height);
-                    const sx = (img.width - srcMin) / 2;
-                    const sy = (img.height - srcMin) / 2;
-                    tctx.drawImage(img, sx, sy, srcMin, srcMin, 0, 0, side, side);
-
-                    const tex = new THREE.CanvasTexture(texCanvas);
-                    tex.colorSpace = THREE.SRGBColorSpace;
-                    tex.anisotropy = 4;
+                    const tex = createTextureFromImage(img);
                     URL.revokeObjectURL(url);
 
                     const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 18) || '珍藏瞬间';
-                    resolve({ title: cleanName, src: modalSrc, texture: tex, isDefault: false });
+                    const safeFileName = (file.name.replace(/\.[^.]+$/, '') || 'photo') + '.jpg';
+                    resolve({ title: cleanName, filename: safeFileName, src: modalSrc, texture: tex, isDefault: false, isRemote: false });
                 };
                 img.onerror = () => {
                     URL.revokeObjectURL(url);
@@ -4628,7 +4754,9 @@
             renderThumbnails();
             updatePhotoMeta();
             chime.uploadDone();
-            showToast(`已装入 ${processed.length} 张照片，点亮你的星光树 ✦`);
+            showToast(`已装入 ${processed.length} 张照片，准备同步到 GitHub ✦`);
+
+            await uploadPhotosToGitHub(processed);
         }
 
         function resetToDefaultPhotos() {
@@ -4664,9 +4792,14 @@
         function updatePhotoMeta() {
             const el = document.getElementById('photo-meta');
             if (isCustomPhotos) {
-                el.textContent = `已导入 ${photoLibrary.length} 张照片，展示 ${settings.orbCount} 颗。刷新后需重新选择本地照片。`;
+                const remoteCount = photoLibrary.filter((p) => p.isRemote).length;
+                if (remoteCount === photoLibrary.length) {
+                    el.textContent = `已加载 ${photoLibrary.length} 张云端照片，展示 ${settings.orbCount} 颗。支持继续拖入照片上传保存。`;
+                } else {
+                    el.textContent = `已导入 ${photoLibrary.length} 张照片（${remoteCount} 张已同步云端），展示 ${settings.orbCount} 颗。`;
+                }
             } else {
-                el.textContent = `已预装 ${photoLibrary.length} 张示例画片，展示 ${settings.orbCount} 颗。支持拖拽照片到页面，仅本地浏览。`;
+                el.textContent = `已预装 ${photoLibrary.length} 张示例画片，展示 ${settings.orbCount} 颗。支持拖拽照片到页面上传保存。`;
             }
         }
 
