@@ -4866,55 +4866,86 @@
                 pwd = input.trim();
             }
 
+            const total = items.length;
+            let pending = items.slice();
             let successCount = 0;
-            for (let i = 0; i < items.length; i++) {
-                const item = items[i];
-                showToast(`正在上传到 GitHub (${i + 1}/${items.length})...`);
-                try {
-                    const res = await fetch(WORKER_UPLOAD_URL, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-Upload-Password': pwd,
-                        },
-                        body: JSON.stringify({
-                            filename: item.filename || 'photo.jpg',
-                            title: item.title,
-                            contentBase64: item.src,
-                            thumbBase64: item.thumbBase64 || '',
-                        }),
-                    });
 
-                    if (res.status === 401) {
+            while (pending.length) {
+                const failed = [];
+                for (let i = 0; i < pending.length; i++) {
+                    const item = pending[i];
+                    // 上传期间提示一直保留，避免误以为已完成而刷新页面
+                    showToast(`正在上传到 GitHub (${i + 1}/${pending.length})，请不要关闭或刷新页面…`, UPLOAD_TIMEOUT_MS + 5000);
+                    const result = await uploadOnePhoto(item, pwd);
+
+                    if (result.unauthorized) {
                         try { localStorage.removeItem(UPLOAD_PWD_STORAGE_KEY); } catch (_) {}
-                        showToast('上传口令错误，请重新选择照片并输入正确口令');
+                        showToast('上传口令错误，照片未保存，请重新选择照片并输入正确口令', 8000);
                         return;
                     }
-
-                    if (!res.ok) {
-                        const errData = await res.json().catch(() => ({}));
-                        showToast(`第 ${i + 1} 张上传失败：${errData.error || res.status}`);
-                        continue;
-                    }
-
-                    const data = await res.json();
-                    if (data && data.photo && data.photo.src) {
-                        item.src = data.photo.src;
-                        if (data.photo.path) item.path = data.photo.path;
-                        delete item.thumbBase64;
-                        item.isRemote = true;
-                    }
-                    successCount++;
-                } catch (err) {
-                    showToast(`网络异常，第 ${i + 1} 张上传失败`);
+                    if (result.error) failed.push({ item, error: result.error });
+                    else successCount++;
                 }
+
+                if (!failed.length) break;
+                const reasons = [...new Set(failed.map((f) => f.error))].join('\n');
+                showToast(`${failed.length} 张照片未保存到 GitHub`, 8000);
+                const retry = window.confirm(`${failed.length} 张照片未保存到 GitHub，刷新后会消失。\n\n原因：${reasons}\n\n是否重试？`);
+                if (!retry) break;
+                pending = failed.map((f) => f.item);
             }
 
             if (successCount > 0) {
                 try { localStorage.setItem(UPLOAD_PWD_STORAGE_KEY, pwd); } catch (_) {}
                 renderThumbnails();
                 updatePhotoMeta();
-                showToast(`已成功上传 ${successCount} 张照片到 GitHub 永久展示 ✦`);
+                showToast(successCount === total
+                    ? `已保存 ${successCount} 张照片到 GitHub ✦ 约 1 分钟后所有人可见`
+                    : `已保存 ${successCount} / ${total} 张，其余仅在本地预览`, 6000);
+            }
+        }
+
+        const UPLOAD_TIMEOUT_MS = 90000;
+
+        // 上传单张照片，返回 {}（成功）、{ unauthorized } 或 { error: 具体原因 }
+        async function uploadOnePhoto(item, pwd) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+            try {
+                const res = await fetch(WORKER_UPLOAD_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Upload-Password': pwd,
+                    },
+                    body: JSON.stringify({
+                        filename: item.filename || 'photo.jpg',
+                        title: item.title,
+                        contentBase64: item.src,
+                        thumbBase64: item.thumbBase64 || '',
+                    }),
+                    signal: controller.signal,
+                });
+                if (res.status === 401) return { unauthorized: true };
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.photo || !data.photo.src) {
+                    const detail = data.detail ? `：${String(data.detail).slice(0, 160)}` : '';
+                    return { error: `${data.error || '服务器返回异常'}（${res.status}）${detail}` };
+                }
+                item.src = data.photo.src;
+                if (data.photo.path) item.path = data.photo.path;
+                delete item.thumbBase64;
+                item.isRemote = true;
+                return {};
+            } catch (err) {
+                return {
+                    error: err.name === 'AbortError'
+                        ? '上传超时，网络太慢或连不上上传服务'
+                        : `连不上上传服务，请切换 WiFi / 流量后再试（${err.message}）`,
+                };
+            } finally {
+                clearTimeout(timer);
             }
         }
 
