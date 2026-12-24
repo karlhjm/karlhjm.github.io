@@ -1,0 +1,23 @@
+index.html
+  s_863c3bb03df151::t_f2ac01bfc8ecbb 5624
+  s_863c3bb03df151::t_66c9a789ad1847 5620-5623,5625-5631
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d0bf9d6a493dac9d7a343b7c0ef1bb2afe68e4a1",
+  "prompts": {},
+  "logical_commit_id": "d0bf9d6a493dac9d7a343b7c0ef1bb2afe68e4a1",
+  "sessions": {
+    "s_863c3bb03df151": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c7e734cc-6178-40d6-895a-c26dfa97c9d7",
+        "model": "auto-smart"
+      },
+      "human_author": "huangjiaming <huangjiaming@bigo.sg>",
+      "total_additions": 18,
+      "total_deletions": 15
+    }
+  }
+}
