@@ -1723,7 +1723,7 @@
             </label>
         </div>
 
-        <p id="photo-meta" class="photo-meta">已预装 12 张示例画片，展示 21 颗照片球。支持拖拽照片到页面上传保存。</p>
+        <p id="photo-meta" class="photo-meta">正在加载照片…</p>
         <div id="thumb-grid" class="thumb-grid" aria-label="照片缩略图列表"></div>
     </section>
 
@@ -3435,7 +3435,7 @@
             worldGroup = new THREE.Group();
             scene.add(worldGroup);
 
-            photoLibrary = createDefaultPhotos();
+            photoLibrary = [];
 
             buildBackgroundStardust();
             buildFoliageParticles();
@@ -4570,67 +4570,81 @@
             });
         }
 
-        async function loadRemotePhotos() {
-            try {
-                let list = null;
+        function applyLoadedPhotos(loaded) {
+            if (!loaded || !loaded.length) return;
+            photoLibrary.forEach((p) => p.texture.dispose());
+            photoLibrary = loaded;
+            isCustomPhotos = true;
 
-                // 1) 优先通过 GitHub API 动态列出 photos/ 目录下的所有图片（无需手动维护 manifest.json）
-                try {
-                    const apiRes = await fetch(`${PHOTOS_API_URL}?t=${Date.now()}`, { cache: 'no-store' });
-                    if (apiRes.ok) {
-                        const files = await apiRes.json();
-                        if (Array.isArray(files)) {
-                            const imageRe = /\.(jpe?g|png|webp|gif)$/i;
-                            const dynamicList = files
-                                .filter((f) => f.type === 'file' && imageRe.test(f.name))
-                                .map((f) => ({
-                                    title: f.name.replace(/\.[^.]+$/, '').slice(0, 18) || '珍藏瞬间',
-                                    path: f.path,
-                                    src: f.download_url,
-                                }));
-                            if (dynamicList.length) list = dynamicList;
+            if (photoLibrary.length >= 6 && photoLibrary.length <= 32) {
+                settings.orbCount = Math.max(settings.orbCount, photoLibrary.length);
+                syncSettingsUI();
+                rebuildPhotoOrbs(settings.orbCount);
+                saveSettings();
+            } else if (!orbEntries.length) {
+                rebuildPhotoOrbs(settings.orbCount);
+            } else {
+                refreshOrbTextures();
+            }
+
+            renderThumbnails();
+            updatePhotoMeta();
+        }
+
+        async function loadRemotePhotos() {
+            let currentPathsKey = '';
+
+            // 1) 极速首屏：优先读取同源 ./photos/manifest.json
+            try {
+                const res = await fetch(`./photos/manifest.json?t=${Date.now()}`, { cache: 'no-store' });
+                if (res.ok) {
+                    const manifestList = await res.json();
+                    if (Array.isArray(manifestList) && manifestList.length) {
+                        const loaded = (await Promise.all(manifestList.map(loadRemoteImage))).filter(Boolean);
+                        if (loaded.length) {
+                            currentPathsKey = manifestList.map((item) => item.path || item.src).sort().join('|');
+                            applyLoadedPhotos(loaded);
                         }
                     }
-                } catch (_) {}
-
-                // 2) 若 API 不可用或触发限流，回退读取 manifest.json
-                if (!list) {
-                    for (const url of [`./photos/manifest.json?t=${Date.now()}`, `${MANIFEST_URL}?t=${Date.now()}`]) {
-                        try {
-                            const res = await fetch(url, { cache: 'no-store' });
-                            if (res.ok) {
-                                const data = await res.json();
-                                if (Array.isArray(data) && data.length) {
-                                    list = data;
-                                    break;
-                                }
-                            }
-                        } catch (_) {}
-                    }
                 }
+            } catch (err) {
+                console.warn('读取同源 manifest 失败:', err);
+            }
 
-                if (!list || !list.length) return;
+            // 2) 后台静默同步：通过 GitHub API 检查 photos/ 目录是否有新增、删除或改名
+            try {
+                const apiRes = await fetch(`${PHOTOS_API_URL}?t=${Date.now()}`, { cache: 'no-store' });
+                if (!apiRes.ok) return;
+                const files = await apiRes.json();
+                if (!Array.isArray(files)) return;
 
-                const loaded = (await Promise.all(list.map(loadRemoteImage))).filter(Boolean);
-                if (!loaded.length) return;
+                const imageRe = /\.(jpe?g|png|webp|gif)$/i;
+                const dynamicList = files
+                    .filter((f) => f.type === 'file' && imageRe.test(f.name))
+                    .map((f) => ({
+                        title: f.name.replace(/\.[^.]+$/, '').slice(0, 18) || '珍藏瞬间',
+                        path: f.path,
+                        src: f.download_url,
+                    }));
 
-                photoLibrary.forEach((p) => p.texture.dispose());
-                photoLibrary = loaded;
-                isCustomPhotos = true;
+                if (!dynamicList.length) return;
 
-                if (photoLibrary.length >= 6 && photoLibrary.length <= 32) {
-                    settings.orbCount = Math.max(settings.orbCount, photoLibrary.length);
-                    syncSettingsUI();
-                    rebuildPhotoOrbs(settings.orbCount);
-                    saveSettings();
-                } else {
-                    refreshOrbTextures();
-                }
+                const nextPathsKey = dynamicList.map((item) => item.path || item.src).sort().join('|');
+                if (nextPathsKey === currentPathsKey) return;
 
+                const loaded = (await Promise.all(dynamicList.map(loadRemoteImage))).filter(Boolean);
+                applyLoadedPhotos(loaded);
+            } catch (err) {
+                console.warn('后台检查 GitHub 照片目录失败:', err);
+            }
+
+            // 3) 若云端照片全部加载失败，兜底展示内置示例画片
+            if (!photoLibrary.length) {
+                photoLibrary = createDefaultPhotos();
+                isCustomPhotos = false;
+                rebuildPhotoOrbs(settings.orbCount);
                 renderThumbnails();
                 updatePhotoMeta();
-            } catch (err) {
-                console.warn('加载云端照片清单失败:', err);
             }
         }
 
@@ -4793,6 +4807,10 @@
 
         function updatePhotoMeta() {
             const el = document.getElementById('photo-meta');
+            if (!photoLibrary.length) {
+                el.textContent = '正在加载照片…';
+                return;
+            }
             if (isCustomPhotos) {
                 const remoteCount = photoLibrary.filter((p) => p.isRemote).length;
                 if (remoteCount === photoLibrary.length) {
