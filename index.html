@@ -342,30 +342,6 @@
             font-size: 0;
         }
 
-        .btn-reset-photos {
-            padding: 8px 11px;
-            border-radius: 6px;
-            border: 1px solid var(--glass-border);
-            background: var(--glass-bg);
-            color: var(--text-secondary);
-            font-size: 0.72rem;
-            cursor: pointer;
-            backdrop-filter: blur(10px);
-            transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
-            display: none;
-        }
-
-        .btn-reset-photos.visible {
-            display: inline-flex;
-            align-items: center;
-        }
-
-        .btn-reset-photos:hover {
-            color: var(--text-primary);
-            background: var(--glass-hover);
-            border-color: var(--glass-border-strong);
-        }
-
         .photo-meta {
             font-size: 0.7rem;
             line-height: 1.55;
@@ -1736,8 +1712,8 @@
     <!-- Left Editorial Column -->
     <section class="editorial-rail ui-chrome" aria-label="介绍与照片导入">
         <div class="editorial-overline">FOR WU MINGYU · CHRISTMAS MAGIC</div>
-        <h1 id="hero-headline" class="editorial-headline">明月入怀，
-玉立星河。</h1>
+        <h1 id="hero-headline" class="editorial-headline">祝我们家的哎呦
+圣诞快乐！</h1>
         <p class="editorial-copy">张开手，让星光散落。<br />比个心，把我们的名字点亮在夜空。</p>
 
         <div class="upload-row">
@@ -1745,7 +1721,6 @@
                 <span>+ 放入我的照片</span>
                 <input type="file" id="photo-upload" accept="image/*" multiple />
             </label>
-            <button type="button" id="reset-photos-btn" class="btn-reset-photos" title="恢复内置示例画片">恢复示例</button>
         </div>
 
         <p id="photo-meta" class="photo-meta">已预装 12 张示例画片，展示 21 颗照片球。支持拖拽照片到页面上传保存。</p>
@@ -1774,8 +1749,8 @@
     <aside id="settings-drawer" class="ui-chrome" aria-label="场景与光效设置">
         <div class="drawer-section">
             <h2 class="drawer-heading">专属标题</h2>
-            <textarea id="headline-input" class="gold-textarea" rows="2" maxlength="32" placeholder="输入两行温暖的标题...">明月入怀，
-玉立星河。</textarea>
+            <textarea id="headline-input" class="gold-textarea" rows="2" maxlength="32" placeholder="输入两行温暖的标题...">祝我们家的哎呦
+圣诞快乐！</textarea>
         </div>
 
         <div class="drawer-section">
@@ -2226,7 +2201,7 @@
         };
 
         const DEFAULT_SETTINGS = {
-            headline: '明月入怀，\n玉立星河。',
+            headline: '祝我们家的哎呦\n圣诞快乐！',
             pipSize: 100,
             orbCount: 21,
             ornamentCount: 21,
@@ -2250,6 +2225,7 @@
                 if (!raw) return { ...DEFAULT_SETTINGS };
                 const parsed = JSON.parse(raw);
                 const merged = { ...DEFAULT_SETTINGS, ...parsed };
+                if (['明月入怀，\n玉立星河。', '祝我家的哎呦\n圣诞快乐！'].includes(merged.headline)) merged.headline = DEFAULT_SETTINGS.headline;
                 if (!THEMES[merged.theme]) merged.theme = 'emerald';
                 return merged;
             } catch {
@@ -4805,17 +4781,6 @@
             await uploadPhotosToGitHub(processed);
         }
 
-        function resetToDefaultPhotos() {
-            photoLibrary.forEach((p) => p.texture.dispose());
-            photoLibrary = createDefaultPhotos();
-            isCustomPhotos = false;
-            refreshOrbTextures();
-            renderThumbnails();
-            updatePhotoMeta();
-            if (modalOpen) openPhotoModal(0, false);
-            showToast('已恢复 12 张内置示例画片');
-        }
-
         function renderThumbnails() {
             const grid = document.getElementById('thumb-grid');
             grid.innerHTML = '';
@@ -4832,7 +4797,6 @@
                 btn.addEventListener('click', () => openPhotoModal(idx, false));
                 grid.appendChild(btn);
             });
-            document.getElementById('reset-photos-btn').classList.toggle('visible', isCustomPhotos);
         }
 
         function updatePhotoMeta() {
@@ -6155,7 +6119,6 @@
                     e.target.value = '';
                 }
             });
-            document.getElementById('reset-photos-btn').addEventListener('click', resetToDefaultPhotos);
 
             // Page drag & drop image upload
             let dragCounter = 0;
