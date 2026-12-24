@@ -1879,8 +1879,6 @@
 
     <!-- Bottom-Center Mode Switcher -->
     <nav class="mode-dock ui-chrome" aria-label="圣诞树形态切换">
-        <div id="mode-en" class="mode-en">FOR MINGYU · THE TREE</div>
-        <div id="mode-zh" class="mode-zh">把给明玉的祝福，藏进一树星光</div>
         <div class="mode-pills" role="tablist">
             <button type="button" class="mode-tab" data-mode="heart" role="tab" aria-selected="false">
                 <svg viewBox="0 0 24 24"><path d="M12 20.4s-7.4-4.7-9.1-9.2C1.7 8 3.8 4.8 7.2 4.8c2 0 3.7 1.1 4.8 2.8 1.1-1.7 2.8-2.8 4.8-2.8 3.4 0 5.5 3.2 4.3 6.4-1.7 4.5-9.1 9.2-9.1 9.2z" /></svg>
@@ -4458,9 +4456,6 @@
                     toNameWeight = 1;
                     sharedUniforms.uToName.value = 1;
                     morphProgress = 0.0;
-                    const meta2 = MODE_META.mingyu;
-                    document.getElementById('mode-en').textContent = meta2.en;
-                    document.getElementById('mode-zh').textContent = meta2.zh;
                     if (playSound) chime.mode('mingyu');
                 }, 1500);
             } else {
@@ -4492,10 +4487,7 @@
                 targetRotX = 0.02;
             }
 
-            // Update bottom-center editorial label & active tab
-            const meta = MODE_META[mode];
-            document.getElementById('mode-en').textContent = mode === 'mingyu' ? 'A HEART FOR YOU' : meta.en;
-            document.getElementById('mode-zh').textContent = mode === 'mingyu' ? '先为你点亮一颗星光爱心…' : meta.zh;
+            // Update active tab
             document.querySelectorAll('.mode-tab').forEach((btn) => {
                 const active = btn.dataset.mode === mode;
                 btn.classList.toggle('active', active);
