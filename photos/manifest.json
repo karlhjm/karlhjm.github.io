@@ -54,17 +54,10 @@
     "thumb": "photos/thumbs/佛山电视塔.jpg"
   },
   {
-    "title": "1626429708970",
-    "src": "https://raw.githubusercontent.com/karlhjm/karlhjm.github.io/main/photos/1798125216992_1626429708970.jpg",
-    "path": "photos/1798125216992_1626429708970.jpg",
-    "thumb": "photos/thumbs/1798125216992_1626429708970.jpg",
-    "createdAt": "2026-12-24T15:13:39.138Z"
-  },
-  {
     "title": "世纪莲白嫖杨千嬅演唱会",
-    "src": "https://raw.githubusercontent.com/karlhjm/karlhjm.github.io/main/photos/1798125815464_WechatIMG17294.jpg",
-    "path": "photos/1798125815464_WechatIMG17294.jpg",
-    "thumb": "photos/thumbs/1798125815464_WechatIMG17294.jpg",
+    "src": "./photos/世纪莲白嫖杨千嬅演唱会.jpg",
+    "path": "photos/世纪莲白嫖杨千嬅演唱会.jpg",
+    "thumb": "photos/thumbs/世纪莲白嫖杨千嬅演唱会.jpg",
     "createdAt": "2026-12-24T15:23:38.958Z"
   }
 ]
