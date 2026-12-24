@@ -1,0 +1,25 @@
+photos/manifest.json
+  s_863c3bb03df151::t_d949ddb15af4e5 60
+  s_863c3bb03df151::t_7351217737fce4 57-59
+  s_863c3bb03df151::t_15905e7add7727 61
+  s_863c3bb03df151::t_f3b1379e6d88e8 55-56,63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "516fb747ea241bebaa123cb0ce17aa336ae61d10",
+  "prompts": {},
+  "logical_commit_id": "516fb747ea241bebaa123cb0ce17aa336ae61d10",
+  "sessions": {
+    "s_863c3bb03df151": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c7e734cc-6178-40d6-895a-c26dfa97c9d7",
+        "model": "auto-smart"
+      },
+      "human_author": "huangjiaming <huangjiaming@bigo.sg>",
+      "total_additions": 1,
+      "total_deletions": 4
+    }
+  }
+}
