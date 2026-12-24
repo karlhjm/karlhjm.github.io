@@ -4547,6 +4547,7 @@
         }
 
         const WORKER_UPLOAD_URL = 'https://empty-cherry-0507.karl-jm-huang.workers.dev/upload';
+        const PHOTOS_API_URL = 'https://api.github.com/repos/karlhjm/karlhjm.github.io/contents/photos';
         const MANIFEST_URL = 'https://raw.githubusercontent.com/karlhjm/karlhjm.github.io/main/photos/manifest.json';
         const UPLOAD_PWD_STORAGE_KEY = 'mingyu_christmas_upload_pwd_v1';
 
@@ -4570,30 +4571,77 @@
         }
 
         function loadRemoteImage(entry) {
+            const tryUrls = [];
+            if (entry.path) tryUrls.push(`./${entry.path}`);
+            if (entry.src && !tryUrls.includes(entry.src)) tryUrls.push(entry.src);
+
             return new Promise((resolve) => {
-                const img = new Image();
-                img.crossOrigin = 'anonymous';
-                img.onload = () => {
-                    const tex = createTextureFromImage(img);
-                    resolve({
-                        title: entry.title || '珍藏瞬间',
-                        src: entry.src,
-                        texture: tex,
-                        isDefault: false,
-                        isRemote: true,
-                    });
+                let idx = 0;
+                const attempt = () => {
+                    if (idx >= tryUrls.length) {
+                        resolve(null);
+                        return;
+                    }
+                    const currentUrl = tryUrls[idx++];
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    img.onload = () => {
+                        const tex = createTextureFromImage(img);
+                        resolve({
+                            title: entry.title || '珍藏瞬间',
+                            src: currentUrl,
+                            texture: tex,
+                            isDefault: false,
+                            isRemote: true,
+                        });
+                    };
+                    img.onerror = () => attempt();
+                    img.src = currentUrl;
                 };
-                img.onerror = () => resolve(null);
-                img.src = entry.src;
+                attempt();
             });
         }
 
         async function loadRemotePhotos() {
             try {
-                const res = await fetch(`${MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
-                if (!res.ok) return;
-                const list = await res.json();
-                if (!Array.isArray(list) || !list.length) return;
+                let list = null;
+
+                // 1) 优先通过 GitHub API 动态列出 photos/ 目录下的所有图片（无需手动维护 manifest.json）
+                try {
+                    const apiRes = await fetch(`${PHOTOS_API_URL}?t=${Date.now()}`, { cache: 'no-store' });
+                    if (apiRes.ok) {
+                        const files = await apiRes.json();
+                        if (Array.isArray(files)) {
+                            const imageRe = /\.(jpe?g|png|webp|gif)$/i;
+                            const dynamicList = files
+                                .filter((f) => f.type === 'file' && imageRe.test(f.name))
+                                .map((f) => ({
+                                    title: f.name.replace(/\.[^.]+$/, '').slice(0, 18) || '珍藏瞬间',
+                                    path: f.path,
+                                    src: f.download_url,
+                                }));
+                            if (dynamicList.length) list = dynamicList;
+                        }
+                    }
+                } catch (_) {}
+
+                // 2) 若 API 不可用或触发限流，回退读取 manifest.json
+                if (!list) {
+                    for (const url of [`./photos/manifest.json?t=${Date.now()}`, `${MANIFEST_URL}?t=${Date.now()}`]) {
+                        try {
+                            const res = await fetch(url, { cache: 'no-store' });
+                            if (res.ok) {
+                                const data = await res.json();
+                                if (Array.isArray(data) && data.length) {
+                                    list = data;
+                                    break;
+                                }
+                            }
+                        } catch (_) {}
+                    }
+                }
+
+                if (!list || !list.length) return;
 
                 const loaded = (await Promise.all(list.map(loadRemoteImage))).filter(Boolean);
                 if (!loaded.length) return;
