@@ -664,6 +664,39 @@
             margin-bottom: 10px;
         }
 
+        .music-drawer-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .music-drawer-head .drawer-heading {
+            margin: 0;
+        }
+
+        .music-close-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 1px solid var(--glass-border);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-secondary);
+            font-size: 1rem;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+        }
+
+        .music-close-btn:hover {
+            background: var(--glass-hover);
+            border-color: var(--glass-border-strong);
+            color: var(--accent-bright);
+        }
+
         .music-now-title {
             font-size: 0.95rem;
             font-weight: 600;
@@ -2083,7 +2116,10 @@
     <!-- Music Playlist Drawer -->
     <aside id="music-drawer" class="ui-chrome" aria-label="背景音乐歌单">
         <div class="drawer-section">
-            <h2 class="drawer-heading">正在播放</h2>
+            <div class="music-drawer-head">
+                <h2 class="drawer-heading">正在播放</h2>
+                <button type="button" id="music-close-btn" class="music-close-btn" aria-label="关闭歌单" title="关闭歌单">&times;</button>
+            </div>
             <div class="music-now">
                 <div id="music-now-title" class="music-now-title">正在加载歌单…</div>
                 <div id="music-now-artist" class="music-now-artist">—</div>
@@ -2117,7 +2153,10 @@
     <!-- Settings Drawer -->
     <aside id="settings-drawer" class="ui-chrome" aria-label="场景与光效设置">
         <div class="drawer-section">
-            <h2 class="drawer-heading">专属标题</h2>
+            <div class="music-drawer-head">
+                <h2 class="drawer-heading">专属标题</h2>
+                <button type="button" id="settings-close-btn" class="music-close-btn" aria-label="关闭设置" title="关闭设置">&times;</button>
+            </div>
             <textarea id="headline-input" class="gold-textarea" rows="2" maxlength="32" placeholder="输入两行温暖的标题...">祝我们家的哎呦
 圣诞快乐！</textarea>
         </div>
@@ -6796,6 +6835,28 @@
                 const isOpen = musicDrawer.classList.toggle('open');
                 musicBtn.classList.toggle('active', isOpen);
                 if (isOpen) {
+                    settingsDrawer.classList.remove('open');
+                    settingsBtn.classList.remove('active');
+                }
+            });
+
+            document.getElementById('settings-close-btn').addEventListener('click', () => {
+                settingsDrawer.classList.remove('open');
+                settingsBtn.classList.remove('active');
+            });
+
+            document.getElementById('music-close-btn').addEventListener('click', () => {
+                musicDrawer.classList.remove('open');
+                musicBtn.classList.remove('active');
+            });
+
+            // 点击歌单或设置抽屉外部区域时自动收起，手机端更方便关闭
+            document.addEventListener('pointerdown', (e) => {
+                if (musicDrawer.classList.contains('open') && !musicDrawer.contains(e.target) && !musicBtn.contains(e.target)) {
+                    musicDrawer.classList.remove('open');
+                    musicBtn.classList.remove('active');
+                }
+                if (settingsDrawer.classList.contains('open') && !settingsDrawer.contains(e.target) && !settingsBtn.contains(e.target)) {
                     settingsDrawer.classList.remove('open');
                     settingsBtn.classList.remove('active');
                 }
