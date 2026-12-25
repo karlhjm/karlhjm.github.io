@@ -1,0 +1,22 @@
+index.html
+  s_863c3bb03df151::t_2c5ffad8e7f799 1924-1929,1941-1946,1949-1953
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "26c288ae87559e17ffff69cbf90a4416ad7c7c9b",
+  "prompts": {},
+  "logical_commit_id": "26c288ae87559e17ffff69cbf90a4416ad7c7c9b",
+  "sessions": {
+    "s_863c3bb03df151": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c7e734cc-6178-40d6-895a-c26dfa97c9d7",
+        "model": "auto-smart"
+      },
+      "human_author": "huangjiaming <huangjiaming@bigo.sg>",
+      "total_additions": 17,
+      "total_deletions": 7
+    }
+  }
+}
