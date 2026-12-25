@@ -1,0 +1,29 @@
+music/manifest.json
+  s_863c3bb03df151::t_87594da51969a6 1-9,11-19,21-24,26-29,31-32
+  s_863c3bb03df151::t_18776bf2da01b1 10,20,25,30
+index.html
+  s_863c3bb03df151::t_fa8691a8f4ee77 6781-6783,6787-7026,7028-7068
+  s_863c3bb03df151::t_eb6f4c9e1e339d 7116-7117,7130-7134
+  s_863c3bb03df151::t_d84a7ca605f9f9 2073-2075,2082-2115
+  s_863c3bb03df151::t_b8a59c219ef0e9 616-822
+  s_863c3bb03df151::t_20d32c3af7141a 2072
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "233d85a71e49cb9935d290dfda230f11ee02e4df",
+  "prompts": {},
+  "logical_commit_id": "233d85a71e49cb9935d290dfda230f11ee02e4df",
+  "sessions": {
+    "s_863c3bb03df151": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c7e734cc-6178-40d6-895a-c26dfa97c9d7",
+        "model": "auto-smart"
+      },
+      "human_author": "huangjiaming <huangjiaming@bigo.sg>",
+      "total_additions": 572,
+      "total_deletions": 4
+    }
+  }
+}
