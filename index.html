@@ -5053,9 +5053,10 @@
         }
 
         async function loadRemotePhotos() {
-            // 1) 极速首屏：优先读取同源 ./photos/manifest.json，加载好一张就展示一张
+            // 1) 极速首屏：优先读取同源 ./photos/manifest.json，按最新上传在最前（倒序）逐张展示
             try {
-                await loadPhotosProgressively(await window.__photoPreload.manifest);
+                const manifestList = await window.__photoPreload.manifest;
+                await loadPhotosProgressively(Array.isArray(manifestList) ? manifestList.slice().reverse() : []);
             } catch (err) {
                 console.warn('加载清单照片失败:', err);
             }
@@ -5350,7 +5351,8 @@
                 photoLibrary = processed;
                 isCustomPhotos = true;
             } else {
-                photoLibrary = photoLibrary.concat(processed);
+                // 最新上传的照片排在最前面
+                photoLibrary = processed.concat(photoLibrary);
             }
 
             // Automatically bump visible photo orb count up to match (capped at 32) on first custom batch
@@ -6828,6 +6830,8 @@
             let musicLoopIdx = 0;
             let musicSeeking = false;
             let musicConsecutiveErrors = 0;
+            let userPausedMusic = false;
+            let autoPlayArmed = false;
 
             function loadMusicPrefs() {
                 try {
@@ -6941,6 +6945,7 @@
                     return;
                 }
                 if (bgmAudio.paused) {
+                    userPausedMusic = false;
                     musicConsecutiveErrors = 0;
                     bgmAudio.play().catch((err) => {
                         if (err && err.name === 'NotAllowedError') {
@@ -6948,6 +6953,7 @@
                         }
                     });
                 } else {
+                    userPausedMusic = true;
                     bgmAudio.pause();
                 }
             }
@@ -7047,6 +7053,39 @@
                 } catch (_) {}
             }
 
+            function armAutoPlayOnFirstGesture() {
+                if (autoPlayArmed || userPausedMusic) return;
+                autoPlayArmed = true;
+                const unlock = () => {
+                    window.removeEventListener('pointerdown', unlock, true);
+                    window.removeEventListener('keydown', unlock, true);
+                    autoPlayArmed = false;
+                    if (userPausedMusic || !musicTracks.length || !bgmAudio.paused) return;
+                    if (!bgmAudio.src) selectTrack(musicIndex, true);
+                    else bgmAudio.play().catch(() => {});
+                };
+                window.addEventListener('pointerdown', unlock, true);
+                window.addEventListener('keydown', unlock, true);
+            }
+
+            function tryAutoPlayMusic() {
+                if (userPausedMusic || !musicTracks.length) return;
+                const track = musicTracks[musicIndex];
+                const nextUrl = encodeMusicSrc(track.src);
+                if (bgmAudio.src !== nextUrl) bgmAudio.src = nextUrl;
+                updateMediaSession();
+                const p = bgmAudio.play();
+                if (p && typeof p.catch === 'function') {
+                    p.catch(() => armAutoPlayOnFirstGesture());
+                }
+            }
+
+            document.addEventListener('WeixinJSBridgeReady', () => {
+                if (musicTracks.length && !userPausedMusic && bgmAudio.paused) {
+                    tryAutoPlayMusic();
+                }
+            }, false);
+
             fetch(`./music/manifest.json?t=${Date.now()}`, { cache: 'no-store' })
                 .then((res) => (res.ok ? res.json() : []))
                 .then((list) => {
@@ -7061,6 +7100,7 @@
                     musicNowTitle.textContent = t.title;
                     musicNowArtist.textContent = t.artist || '圣诞专属歌单';
                     renderMusicList();
+                    tryAutoPlayMusic();
                 })
                 .catch(() => {
                     musicNowTitle.textContent = '歌单加载失败';
