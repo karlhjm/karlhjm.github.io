@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Christmas list",
+    "artist": "Anson Seabra",
+    "src": "./music/Christmas list.mp3"
+  },
+  {
+    "title": "将故事写成我们",
+    "artist": "林俊杰",
+    "src": "./music/将故事写成我们.m4a"
+  },
+  {
+    "title": "最重要的决定",
+    "artist": "范玮琪",
+    "src": "./music/最重要的决定.mp3"
+  },
+  {
+    "title": "遇到",
+    "artist": "方雅贤",
+    "src": "./music/遇到.m4a"
+  },
+  {
+    "title": "我的宣言",
+    "artist": "周柏豪",
+    "src": "./music/我的宣言.m4a"
+  },
+  {
+    "title": "难得一遇",
+    "artist": "林奕匡",
+    "src": "./music/难得一遇.m4a"
+  }
+]

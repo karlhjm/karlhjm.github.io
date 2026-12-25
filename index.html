@@ -613,6 +613,213 @@
             border-radius: 4px;
         }
 
+        /* Music Playlist Drawer */
+        #music-btn .music-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent-bright);
+            display: none;
+            animation: livePulse 1.5s ease-in-out infinite;
+        }
+
+        #music-btn.playing .music-dot {
+            display: inline-block;
+        }
+
+        #music-drawer {
+            position: fixed;
+            top: 108px;
+            right: 26px;
+            width: 296px;
+            max-height: calc(100vh - 140px);
+            overflow-y: auto;
+            z-index: 25;
+            padding: 15px 16px 16px;
+            border-radius: 14px;
+            border: 1px solid var(--glass-border);
+            background: var(--glass-bg-strong);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            box-shadow: var(--shadow-soft);
+            opacity: 0;
+            transform: translateY(-8px) scale(0.98);
+            pointer-events: none;
+            transition: opacity 0.26s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+            scrollbar-width: thin;
+            scrollbar-color: rgba(238, 216, 164, 0.32) transparent;
+        }
+
+        body.pip-open #music-drawer {
+            max-height: calc(100vh - 306px);
+        }
+
+        #music-drawer.open {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+
+        .music-now {
+            margin-bottom: 10px;
+        }
+
+        .music-now-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--accent-bright);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .music-now-artist {
+            font-size: 0.74rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .music-progress-wrap {
+            margin: 10px 0 6px;
+        }
+
+        .music-time-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.68rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .music-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin: 10px 0 12px;
+        }
+
+        .music-ctrl-btn {
+            height: 34px;
+            min-width: 34px;
+            padding: 0 10px;
+            border-radius: 999px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-primary);
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+
+        .music-ctrl-btn:hover {
+            background: var(--glass-hover);
+            border-color: var(--glass-border-strong);
+        }
+
+        .music-ctrl-btn.play-main {
+            flex: 1;
+            background: var(--accent);
+            border-color: transparent;
+            color: var(--accent-ink);
+            font-weight: 600;
+        }
+
+        .music-ctrl-btn.play-main:hover {
+            background: var(--accent-bright);
+        }
+
+        .music-volume-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+        }
+
+        .music-volume-row input {
+            flex: 1;
+        }
+
+        .music-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            max-height: 220px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+
+        .music-item {
+            width: 100%;
+            text-align: left;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.16s ease, border-color 0.16s ease;
+        }
+
+        .music-item:hover {
+            background: var(--glass-hover);
+        }
+
+        .music-item.active {
+            background: var(--glass-active);
+            border-color: var(--glass-border-strong);
+        }
+
+        .music-item-idx {
+            width: 18px;
+            font-size: 0.7rem;
+            color: var(--accent);
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .music-item-info {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .music-item-title {
+            font-size: 0.8rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .music-item-artist {
+            font-size: 0.68rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        @media (max-width: 760px) {
+            #music-drawer {
+                top: 86px;
+                left: 14px;
+                right: 14px;
+                width: auto;
+                max-height: calc(100vh - 180px);
+            }
+            .music-volume-row {
+                display: none;
+            }
+        }
+
         .drawer-section {
             padding-bottom: 12px;
             margin-bottom: 12px;
@@ -1863,11 +2070,49 @@
                 <span class="live-dot"></span>
                 <span id="gesture-btn-label">开启手势</span>
             </button>
+            <button type="button" id="music-btn" class="pill-btn" title="背景歌单 (M 播放/暂停, N 下一首)">
+                <span class="music-dot"></span>
+                <span>♪ 歌单</span>
+            </button>
             <button type="button" id="guide-btn" class="pill-btn">手势指南</button>
             <button type="button" id="settings-btn" class="pill-btn">设置</button>
         </div>
         <div id="gesture-status" class="gesture-status-line">拖动旋转 · 点击照片球欣赏</div>
     </div>
+
+    <!-- Music Playlist Drawer -->
+    <aside id="music-drawer" class="ui-chrome" aria-label="背景音乐歌单">
+        <div class="drawer-section">
+            <h2 class="drawer-heading">正在播放</h2>
+            <div class="music-now">
+                <div id="music-now-title" class="music-now-title">正在加载歌单…</div>
+                <div id="music-now-artist" class="music-now-artist">—</div>
+            </div>
+            <div class="music-progress-wrap">
+                <input id="music-progress" class="gold-slider" type="range" min="0" max="1000" step="1" value="0" aria-label="播放进度" />
+                <div class="music-time-row">
+                    <span id="music-time-cur">00:00</span>
+                    <span id="music-time-dur">00:00</span>
+                </div>
+            </div>
+            <div class="music-controls">
+                <button type="button" id="music-mode-btn" class="music-ctrl-btn" title="切换循环模式">列表</button>
+                <button type="button" id="music-prev-btn" class="music-ctrl-btn" aria-label="上一首">⏮</button>
+                <button type="button" id="music-play-btn" class="music-ctrl-btn play-main">播放</button>
+                <button type="button" id="music-next-btn" class="music-ctrl-btn" aria-label="下一首">⏭</button>
+            </div>
+            <div class="music-volume-row">
+                <span>音量</span>
+                <input id="music-volume" class="gold-slider" type="range" min="0" max="100" step="1" value="75" aria-label="音量" />
+                <span id="music-volume-val">75%</span>
+            </div>
+        </div>
+        <div class="drawer-section">
+            <h2 class="drawer-heading">专属歌单</h2>
+            <div id="music-list" class="music-list"></div>
+        </div>
+    </aside>
+    <audio id="bgm-audio" preload="none" playsinline></audio>
 
     <!-- Settings Drawer -->
     <aside id="settings-drawer" class="ui-chrome" aria-label="场景与光效设置">
@@ -6533,10 +6778,294 @@
 
             const settingsBtn = document.getElementById('settings-btn');
             const settingsDrawer = document.getElementById('settings-drawer');
+            const musicBtn = document.getElementById('music-btn');
+            const musicDrawer = document.getElementById('music-drawer');
+
             settingsBtn.addEventListener('click', () => {
                 const isOpen = settingsDrawer.classList.toggle('open');
                 settingsBtn.classList.toggle('active', isOpen);
+                if (isOpen) {
+                    musicDrawer.classList.remove('open');
+                    musicBtn.classList.remove('active');
+                }
             });
+
+            musicBtn.addEventListener('click', () => {
+                const isOpen = musicDrawer.classList.toggle('open');
+                musicBtn.classList.toggle('active', isOpen);
+                if (isOpen) {
+                    settingsDrawer.classList.remove('open');
+                    settingsBtn.classList.remove('active');
+                }
+            });
+
+            /* =====================================================================
+               Background Music Playlist Engine (Mobile-friendly, preload="none")
+               ===================================================================== */
+            const MUSIC_STORAGE_KEY = 'mingyu_christmas_music_v1';
+            const bgmAudio = document.getElementById('bgm-audio');
+            const musicNowTitle = document.getElementById('music-now-title');
+            const musicNowArtist = document.getElementById('music-now-artist');
+            const musicProgress = document.getElementById('music-progress');
+            const musicTimeCur = document.getElementById('music-time-cur');
+            const musicTimeDur = document.getElementById('music-time-dur');
+            const musicPlayBtn = document.getElementById('music-play-btn');
+            const musicPrevBtn = document.getElementById('music-prev-btn');
+            const musicNextBtn = document.getElementById('music-next-btn');
+            const musicModeBtn = document.getElementById('music-mode-btn');
+            const musicVolume = document.getElementById('music-volume');
+            const musicVolumeVal = document.getElementById('music-volume-val');
+            const musicListEl = document.getElementById('music-list');
+
+            const LOOP_MODES = [
+                { key: 'list', label: '列表', title: '列表循环' },
+                { key: 'single', label: '单曲', title: '单曲循环' },
+                { key: 'shuffle', label: '随机', title: '随机播放' },
+            ];
+
+            let musicTracks = [];
+            let musicIndex = 0;
+            let musicLoopIdx = 0;
+            let musicSeeking = false;
+            let musicConsecutiveErrors = 0;
+
+            function loadMusicPrefs() {
+                try {
+                    const raw = localStorage.getItem(MUSIC_STORAGE_KEY);
+                    if (!raw) return;
+                    const prefs = JSON.parse(raw);
+                    if (typeof prefs.index === 'number' && prefs.index >= 0) musicIndex = prefs.index;
+                    if (typeof prefs.loopIdx === 'number' && prefs.loopIdx >= 0 && prefs.loopIdx < LOOP_MODES.length) musicLoopIdx = prefs.loopIdx;
+                    if (typeof prefs.volume === 'number' && prefs.volume >= 0 && prefs.volume <= 100) {
+                        musicVolume.value = String(prefs.volume);
+                        musicVolumeVal.textContent = `${prefs.volume}%`;
+                        bgmAudio.volume = prefs.volume / 100;
+                    }
+                } catch (_) {}
+            }
+
+            function saveMusicPrefs() {
+                try {
+                    localStorage.setItem(MUSIC_STORAGE_KEY, JSON.stringify({
+                        index: musicIndex,
+                        loopIdx: musicLoopIdx,
+                        volume: Number(musicVolume.value),
+                    }));
+                } catch (_) {}
+            }
+
+            function formatAudioTime(sec) {
+                if (!Number.isFinite(sec) || sec < 0) return '00:00';
+                const m = Math.floor(sec / 60);
+                const s = Math.floor(sec % 60);
+                return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            }
+
+            function encodeMusicSrc(src) {
+                if (/^https?:\/\//i.test(src)) return new URL(src).href;
+                const clean = src.replace(/^\.\//, '');
+                return new URL('./' + clean.split('/').map(encodeURIComponent).join('/'), location.href).href;
+            }
+
+            function updateMediaSession() {
+                if (!('mediaSession' in navigator) || !musicTracks[musicIndex]) return;
+                const t = musicTracks[musicIndex];
+                try {
+                    navigator.mediaSession.metadata = new MediaMetadata({
+                        title: t.title,
+                        artist: t.artist || '圣诞专属歌单',
+                        album: '致明玉的圣诞',
+                    });
+                } catch (_) {}
+            }
+
+            function renderMusicList() {
+                musicListEl.innerHTML = '';
+                musicTracks.forEach((t, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'music-item' + (idx === musicIndex ? ' active' : '');
+                    btn.innerHTML = `<span class="music-item-idx">${idx === musicIndex && !bgmAudio.paused ? '♪' : idx + 1}</span>`
+                        + `<span class="music-item-info"><div class="music-item-title"></div><div class="music-item-artist"></div></span>`;
+                    btn.querySelector('.music-item-title').textContent = t.title;
+                    btn.querySelector('.music-item-artist').textContent = t.artist || '';
+                    btn.addEventListener('click', () => {
+                        musicConsecutiveErrors = 0;
+                        selectTrack(idx, true);
+                    });
+                    musicListEl.appendChild(btn);
+                });
+            }
+
+            function syncMusicPlayUI() {
+                const playing = !bgmAudio.paused && !bgmAudio.ended;
+                musicPlayBtn.textContent = playing ? '暂停' : '播放';
+                musicBtn.classList.toggle('playing', playing);
+                renderMusicList();
+            }
+
+            function selectTrack(idx, autoPlay = false) {
+                if (!musicTracks.length) return;
+                musicIndex = ((idx % musicTracks.length) + musicTracks.length) % musicTracks.length;
+                const track = musicTracks[musicIndex];
+                musicNowTitle.textContent = track.title;
+                musicNowArtist.textContent = track.artist || '圣诞专属歌单';
+                musicProgress.value = '0';
+                musicTimeCur.textContent = '00:00';
+                musicTimeDur.textContent = '00:00';
+
+                const nextUrl = encodeMusicSrc(track.src);
+                if (bgmAudio.src !== nextUrl) {
+                    bgmAudio.src = nextUrl;
+                }
+                saveMusicPrefs();
+                updateMediaSession();
+                renderMusicList();
+
+                if (autoPlay) {
+                    bgmAudio.play().catch((err) => {
+                        if (err && err.name === 'NotAllowedError') {
+                            showToast('请点击「播放」按钮开启音乐');
+                        }
+                    });
+                }
+            }
+
+            function toggleMusicPlay() {
+                if (!musicTracks.length) {
+                    showToast('歌单为空，请检查 music/manifest.json');
+                    return;
+                }
+                if (!bgmAudio.src) {
+                    selectTrack(musicIndex, true);
+                    return;
+                }
+                if (bgmAudio.paused) {
+                    musicConsecutiveErrors = 0;
+                    bgmAudio.play().catch((err) => {
+                        if (err && err.name === 'NotAllowedError') {
+                            showToast('请点击「播放」按钮开启音乐');
+                        }
+                    });
+                } else {
+                    bgmAudio.pause();
+                }
+            }
+
+            function playNextTrack(fromEnded = false) {
+                if (!musicTracks.length) return;
+                const mode = LOOP_MODES[musicLoopIdx].key;
+                if (fromEnded && mode === 'single') {
+                    bgmAudio.currentTime = 0;
+                    bgmAudio.play().catch(() => {});
+                    return;
+                }
+                if (mode === 'shuffle' && musicTracks.length > 1) {
+                    let next = musicIndex;
+                    while (next === musicIndex) next = Math.floor(Math.random() * musicTracks.length);
+                    selectTrack(next, true);
+                    return;
+                }
+                selectTrack(musicIndex + 1, true);
+            }
+
+            function playPrevTrack() {
+                if (!musicTracks.length) return;
+                if (bgmAudio.currentTime > 3) {
+                    bgmAudio.currentTime = 0;
+                    return;
+                }
+                selectTrack(musicIndex - 1, true);
+            }
+
+            loadMusicPrefs();
+            bgmAudio.volume = Number(musicVolume.value) / 100;
+            musicModeBtn.textContent = LOOP_MODES[musicLoopIdx].label;
+            musicModeBtn.title = LOOP_MODES[musicLoopIdx].title;
+
+            musicPlayBtn.addEventListener('click', toggleMusicPlay);
+            musicPrevBtn.addEventListener('click', () => { musicConsecutiveErrors = 0; playPrevTrack(); });
+            musicNextBtn.addEventListener('click', () => { musicConsecutiveErrors = 0; playNextTrack(false); });
+            musicModeBtn.addEventListener('click', () => {
+                musicLoopIdx = (musicLoopIdx + 1) % LOOP_MODES.length;
+                musicModeBtn.textContent = LOOP_MODES[musicLoopIdx].label;
+                musicModeBtn.title = LOOP_MODES[musicLoopIdx].title;
+                saveMusicPrefs();
+                showToast(`已切换为${LOOP_MODES[musicLoopIdx].title}`);
+            });
+
+            musicVolume.addEventListener('input', () => {
+                const v = Number(musicVolume.value);
+                musicVolumeVal.textContent = `${v}%`;
+                bgmAudio.volume = v / 100;
+                saveMusicPrefs();
+            });
+
+            musicProgress.addEventListener('input', () => {
+                musicSeeking = true;
+                if (Number.isFinite(bgmAudio.duration) && bgmAudio.duration > 0) {
+                    musicTimeCur.textContent = formatAudioTime((Number(musicProgress.value) / 1000) * bgmAudio.duration);
+                }
+            });
+            musicProgress.addEventListener('change', () => {
+                if (Number.isFinite(bgmAudio.duration) && bgmAudio.duration > 0) {
+                    bgmAudio.currentTime = (Number(musicProgress.value) / 1000) * bgmAudio.duration;
+                }
+                musicSeeking = false;
+            });
+
+            bgmAudio.addEventListener('play', () => { musicConsecutiveErrors = 0; syncMusicPlayUI(); });
+            bgmAudio.addEventListener('pause', syncMusicPlayUI);
+            bgmAudio.addEventListener('loadedmetadata', () => {
+                musicTimeDur.textContent = formatAudioTime(bgmAudio.duration);
+            });
+            bgmAudio.addEventListener('timeupdate', () => {
+                if (musicSeeking || !Number.isFinite(bgmAudio.duration) || bgmAudio.duration <= 0) return;
+                musicTimeCur.textContent = formatAudioTime(bgmAudio.currentTime);
+                musicTimeDur.textContent = formatAudioTime(bgmAudio.duration);
+                musicProgress.value = String(Math.round((bgmAudio.currentTime / bgmAudio.duration) * 1000));
+            });
+            bgmAudio.addEventListener('ended', () => playNextTrack(true));
+            bgmAudio.addEventListener('error', () => {
+                if (!musicTracks.length) return;
+                musicConsecutiveErrors++;
+                syncMusicPlayUI();
+                if (musicConsecutiveErrors >= musicTracks.length) {
+                    showToast('暂无可播放的音频文件，请先将 MP3 放入 music/ 目录', 4500);
+                    return;
+                }
+                showToast(`《${musicTracks[musicIndex].title}》暂不可播放，已自动跳下一首`);
+                playNextTrack(false);
+            });
+
+            if ('mediaSession' in navigator) {
+                try {
+                    navigator.mediaSession.setActionHandler('play', () => toggleMusicPlay());
+                    navigator.mediaSession.setActionHandler('pause', () => bgmAudio.pause());
+                    navigator.mediaSession.setActionHandler('previoustrack', () => playPrevTrack());
+                    navigator.mediaSession.setActionHandler('nexttrack', () => playNextTrack(false));
+                } catch (_) {}
+            }
+
+            fetch(`./music/manifest.json?t=${Date.now()}`, { cache: 'no-store' })
+                .then((res) => (res.ok ? res.json() : []))
+                .then((list) => {
+                    if (!Array.isArray(list) || !list.length) {
+                        musicNowTitle.textContent = '暂无歌曲';
+                        musicNowArtist.textContent = '请在 music/manifest.json 中配置';
+                        return;
+                    }
+                    musicTracks = list;
+                    if (musicIndex >= musicTracks.length) musicIndex = 0;
+                    const t = musicTracks[musicIndex];
+                    musicNowTitle.textContent = t.title;
+                    musicNowArtist.textContent = t.artist || '圣诞专属歌单';
+                    renderMusicList();
+                })
+                .catch(() => {
+                    musicNowTitle.textContent = '歌单加载失败';
+                    musicNowArtist.textContent = '请检查 music/manifest.json';
+                });
 
             const guideModal = document.getElementById('guide-modal');
             document.getElementById('guide-btn').addEventListener('click', () => {
@@ -6584,6 +7113,8 @@
                     guideModal.classList.remove('open');
                     settingsDrawer.classList.remove('open');
                     settingsBtn.classList.remove('active');
+                    musicDrawer.classList.remove('open');
+                    musicBtn.classList.remove('active');
                 } else if (e.key === 'ArrowLeft' && modalOpen) {
                     openPhotoModal(activePhotoIndex - 1, false);
                 } else if (e.key === 'ArrowRight' && modalOpen) {
@@ -6596,6 +7127,11 @@
                     toggleFullscreen();
                 } else if (e.key === 'h' || e.key === 'H') {
                     toggleClean();
+                } else if (e.key === 'm' || e.key === 'M') {
+                    toggleMusicPlay();
+                } else if (e.key === 'n' || e.key === 'N') {
+                    musicConsecutiveErrors = 0;
+                    playNextTrack(false);
                 }
             });
 
