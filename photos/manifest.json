@@ -87,5 +87,12 @@
     "path": "photos/高山流水.jpg",
     "thumb": "photos/thumbs/高山流水.jpg",
     "createdAt": "2026-12-27T11:07:50.618Z"
+  },
+  {
+    "title": "风生水起",
+    "src": "https://raw.githubusercontent.com/karlhjm/karlhjm.github.io/main/photos/%E9%A3%8E%E7%94%9F%E6%B0%B4%E8%B5%B7.jpg",
+    "path": "photos/风生水起.jpg",
+    "thumb": "photos/thumbs/风生水起.jpg",
+    "createdAt": "2026-12-27T11:11:26.412Z"
   }
 ]
