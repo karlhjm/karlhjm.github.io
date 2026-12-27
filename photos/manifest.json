@@ -73,5 +73,12 @@
     "path": "photos/广州塔塔塔塔.jpg",
     "thumb": "photos/thumbs/广州塔塔塔塔.jpg",
     "createdAt": "2026-12-25T07:51:00.368Z"
+  },
+  {
+    "title": "清晖园",
+    "src": "https://raw.githubusercontent.com/karlhjm/karlhjm.github.io/main/photos/%E6%B8%85%E6%99%96%E5%9B%AD.jpg",
+    "path": "photos/清晖园.jpg",
+    "thumb": "photos/thumbs/清晖园.jpg",
+    "createdAt": "2026-12-27T11:07:28.882Z"
   }
 ]
