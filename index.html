@@ -1640,6 +1640,30 @@
             border-left: 1px solid rgba(255, 255, 255, 0.14);
         }
 
+        .frame-caption .cap-delete-btn {
+            margin-left: 4px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 130, 130, 0.42);
+            background: rgba(180, 40, 40, 0.24);
+            color: #ffb8b8;
+            font-size: 0.7rem;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+        }
+
+        .frame-caption .cap-delete-btn:hover {
+            background: rgba(210, 50, 50, 0.45);
+            border-color: rgba(255, 150, 150, 0.75);
+            color: #fff0f0;
+        }
+
+        .frame-caption .cap-delete-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
         /* =========================================================
            Gesture Guide Modal
            ========================================================= */
@@ -2459,6 +2483,7 @@
             <span id="modal-index" class="cap-index">01 / 12</span>
             <span id="modal-title">星夜木屋</span>
             <span class="cap-hint">松开捏合 · 点击雪花或空白处返回</span>
+            <button type="button" id="modal-delete" class="cap-delete-btn" title="从云端删除这张照片">删除</button>
         </div>
     </div>
 
@@ -4949,6 +4974,7 @@
         }
 
         const WORKER_UPLOAD_URL = 'https://upload.hjmlovewmy.top/upload';
+        const WORKER_DELETE_URL = 'https://upload.hjmlovewmy.top/delete';
         const PHOTOS_API_URL = 'https://api.github.com/repos/karlhjm/karlhjm.github.io/contents/photos';
         const MANIFEST_URL = 'https://raw.githubusercontent.com/karlhjm/karlhjm.github.io/main/photos/manifest.json';
         const UPLOAD_PWD_STORAGE_KEY = 'mingyu_christmas_upload_pwd_v1';
@@ -5497,6 +5523,12 @@
             document.getElementById('modal-title').textContent = item.title;
             const pad = (n) => String(n).padStart(2, '0');
             document.getElementById('modal-index').textContent = `${pad(activePhotoIndex + 1)} / ${pad(photoLibrary.length)}`;
+            const delBtn = document.getElementById('modal-delete');
+            if (delBtn) {
+                delBtn.style.display = (item.path && !item.isDefault) ? '' : 'none';
+                delBtn.disabled = false;
+                delBtn.textContent = '删除';
+            }
 
             document.getElementById('photo-modal').classList.add('open');
             modalOpen = true;
@@ -5517,6 +5549,80 @@
             openedByGesture = false;
             document.querySelectorAll('.thumb-item.active').forEach((el) => el.classList.remove('active'));
             chime.closePhoto();
+        }
+
+        async function deleteCurrentPhoto() {
+            if (!modalOpen || !photoLibrary.length) return;
+            const item = photoLibrary[activePhotoIndex];
+            if (!item || !item.path || item.isDefault) return;
+
+            if (!window.confirm(`确定要删除照片「${item.title}」吗？\n删除后将从 GitHub 永久移除，无法恢复。`)) {
+                return;
+            }
+
+            let pwd = '';
+            try {
+                pwd = localStorage.getItem(UPLOAD_PWD_STORAGE_KEY) || '';
+            } catch (_) {}
+
+            if (!pwd) {
+                const input = window.prompt('请输入口令（与上传口令相同）以删除照片：');
+                if (!input || !input.trim()) {
+                    showToast('已取消删除');
+                    return;
+                }
+                pwd = input.trim();
+            }
+
+            const delBtn = document.getElementById('modal-delete');
+            if (delBtn) {
+                delBtn.disabled = true;
+                delBtn.textContent = '删除中…';
+            }
+            showToast(`正在从 GitHub 删除「${item.title}」…`, 30000);
+
+            try {
+                const res = await fetch(WORKER_DELETE_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Upload-Password': pwd,
+                    },
+                    body: JSON.stringify({ path: item.path }),
+                });
+
+                if (res.status === 401) {
+                    try { localStorage.removeItem(UPLOAD_PWD_STORAGE_KEY); } catch (_) {}
+                    showToast('口令错误，删除失败，请重新点击删除并输入正确口令', 5000);
+                    return;
+                }
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) {
+                    showToast(`删除失败：${data.error || res.status}`, 5000);
+                    return;
+                }
+
+                try { localStorage.setItem(UPLOAD_PWD_STORAGE_KEY, pwd); } catch (_) {}
+                const removed = photoLibrary.splice(activePhotoIndex, 1)[0];
+                if (removed && removed.texture) {
+                    try { removed.texture.dispose(); } catch (_) {}
+                }
+                closePhotoModal();
+                if (!photoLibrary.length) {
+                    photoLibrary = createDefaultPhotos();
+                    isCustomPhotos = false;
+                }
+                refreshPhotoViews();
+                showToast(`已从 GitHub 删除「${item.title}」✦`, 4000);
+            } catch (err) {
+                showToast(`连不上服务，删除失败：${err.message || '网络异常'}`, 5000);
+            } finally {
+                if (delBtn) {
+                    delBtn.disabled = false;
+                    delBtn.textContent = '删除';
+                }
+            }
         }
 
         /* =====================================================================
@@ -7205,6 +7311,7 @@
 
             // Photo Focus Modal controls
             document.getElementById('modal-close').addEventListener('click', closePhotoModal);
+            document.getElementById('modal-delete').addEventListener('click', deleteCurrentPhoto);
             document.getElementById('modal-prev').addEventListener('click', () => openPhotoModal(activePhotoIndex - 1, false));
             document.getElementById('modal-next').addEventListener('click', () => openPhotoModal(activePhotoIndex + 1, false));
             document.getElementById('photo-modal').addEventListener('click', (e) => {
