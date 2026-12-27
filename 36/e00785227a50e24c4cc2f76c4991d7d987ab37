@@ -1,0 +1,20 @@
+photos/manifest.json
+  s_863c3bb03df151::t_98fc182cecf78c 91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "36e00785227a50e24c4cc2f76c4991d7d987ab37",
+  "prompts": {},
+  "logical_commit_id": "36e00785227a50e24c4cc2f76c4991d7d987ab37",
+  "sessions": {
+    "s_863c3bb03df151": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c7e734cc-6178-40d6-895a-c26dfa97c9d7",
+        "model": "unknown"
+      },
+      "human_author": "huangjiaming <huangjiaming@bigo.sg>"
+    }
+  }
+}
